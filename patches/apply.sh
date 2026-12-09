@@ -27,11 +27,20 @@ grep -n "cond_resched();\|EOPNOTSUPP; /\* kernel_read" "$D/os_dep/osdep_service.
 grep -n "GKI:" "$D/os_dep/linux/rtw_proc.c"
 ! grep -n "kernel_read(\|^\tyield();" "$D/os_dep/osdep_service.c"
 
-# debug: trace interface bring-up step by step
-python3 "$(dirname "$0")/trace.py" "$D"
+# debug only (slow): trace interface bring-up step by step
+[ "${RTW_TRACE:-0}" = 1 ] && python3 "$(dirname "$0")/trace.py" "$D"
 
 # CFI: correctly typed tasklet callbacks (the casts make the phone kernel panic)
 python3 "$(dirname "$0")/cfi.py" "$D"
 
 # CFI: report mismatching indirect calls (and keep running) instead of panicking
 python3 "$(dirname "$0")/cfi_report.py" "$D"
+
+# CFI: ndo_start_xmit must return netdev_tx_t, not int (the phone's CFI kernel
+# reported rtw_xmit_entry as a type mismatch on the first transmitted packet)
+sed -i 's/^extern int rtw_xmit_entry(/extern netdev_tx_t rtw_xmit_entry(/' "$D/include/xmit_osdep.h"
+sed -i 's/^int rtw_xmit_entry(_pkt \*pkt, _nic_hdl pnetdev)/netdev_tx_t rtw_xmit_entry(_pkt *pkt, _nic_hdl pnetdev)/' "$D/os_dep/linux/xmit_linux.c"
+sed -i 's/^static int rtw_cfg80211_monitor_if_xmit_entry(/static netdev_tx_t rtw_cfg80211_monitor_if_xmit_entry(/' "$D/os_dep/linux/ioctl_cfg80211.c"
+sed -i 's/^static int mgnt_xmit_entry(/static netdev_tx_t mgnt_xmit_entry(/' "$D/os_dep/linux/mlme_linux.c"
+echo "== xmit entry types"
+grep -n "netdev_tx_t rtw_xmit_entry\|netdev_tx_t rtw_cfg80211_monitor_if_xmit_entry\|netdev_tx_t mgnt_xmit_entry" "$D/include/xmit_osdep.h" "$D/os_dep/linux/xmit_linux.c" "$D/os_dep/linux/ioctl_cfg80211.c" "$D/os_dep/linux/mlme_linux.c"
