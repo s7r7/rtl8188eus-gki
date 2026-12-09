@@ -3,6 +3,11 @@ name: Build rtl8188eus for GKI android12-5.10
 on:
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'ksu-module/**'
+      - 'vendor/**'
+      - 'patches/**'
   workflow_dispatch:
 
 env:
