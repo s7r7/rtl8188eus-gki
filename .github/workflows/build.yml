@@ -104,11 +104,7 @@ jobs:
           export PATH=$CLANG_BIN:$PATH
           git clone --depth 1 https://github.com/aircrack-ng/rtl8188eus $GKI/rtl8188eus
           cd $GKI/rtl8188eus && git log --oneline -1 && cd $GKI
-          # Android clang 12 does not know this warning flag
-          sed -i '/-Wno-cast-function-type/d' $GKI/rtl8188eus/Makefile
-          # GKI exports filp_open/kernel_read in a symbol namespace
-          sed -i 's/^MODULE_LICENSE("GPL");/&\nMODULE_IMPORT_NS(VFS_internal_I_am_really_a_filesystem_and_am_NOT_a_driver);/' $GKI/rtl8188eus/os_dep/linux/os_intfs.c
-          grep -n "MODULE_IMPORT_NS" $GKI/rtl8188eus/os_dep/linux/os_intfs.c
+          sh $GITHUB_WORKSPACE/repo/patches/apply.sh $GKI/rtl8188eus
           EXTRA=""
           if ! grep -q "	cfg80211_connect_done	" $KOUT/Module.symvers; then
             if [ -s $GKI/wl/Module.symvers ]; then EXTRA=$GKI/wl/Module.symvers; else EXTRA=$GITHUB_WORKSPACE/repo/vendor/cfg80211.symvers; fi
