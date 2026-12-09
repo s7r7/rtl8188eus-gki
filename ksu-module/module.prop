@@ -1,6 +1,6 @@
 id=rtl8188eus_gki
 name=USB Wi-Fi RTL8188EUS (vendor cfg80211)
-version=v1.7
-versionCode=8
+version=v1.8-unplug-debug
+versionCode=9
 author=s7r7
 description=rtl8188eus driver for GKI android12-5.10, linked to the phone's own vendor cfg80211 (no cfg80211/mac80211 replacement). Log: /data/local/tmp/rtl8188eus.log

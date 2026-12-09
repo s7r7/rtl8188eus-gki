@@ -44,3 +44,6 @@ sed -i 's/^static int rtw_cfg80211_monitor_if_xmit_entry(/static netdev_tx_t rtw
 sed -i 's/^static int mgnt_xmit_entry(/static netdev_tx_t mgnt_xmit_entry(/' "$D/os_dep/linux/mlme_linux.c"
 echo "== xmit entry types"
 grep -n "netdev_tx_t rtw_xmit_entry\|netdev_tx_t rtw_cfg80211_monitor_if_xmit_entry\|netdev_tx_t mgnt_xmit_entry" "$D/include/xmit_osdep.h" "$D/os_dep/linux/xmit_linux.c" "$D/os_dep/linux/ioctl_cfg80211.c" "$D/os_dep/linux/mlme_linux.c"
+
+# debug: markers along the disconnect path
+python3 "$(dirname "$0")/trace_remove.py" "$D"
