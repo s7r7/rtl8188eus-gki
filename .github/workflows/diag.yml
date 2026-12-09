@@ -32,42 +32,27 @@ jobs:
           repo init --depth=1 -u https://android.googlesource.com/kernel/manifest -b common-android12-5.10-2025-05
           repo sync -c --no-tags --no-clone-bundle -j8 platform/prebuilts/clang/host/linux-x86 2>&1 | tail -3 || true
 
-      - name: Try tags
+      - name: Build cfg80211 with the real GKI config (CFI + full LTO) and dump layout
         run: |
           W=$GITHUB_WORKSPACE
           CLANG_BIN=$(dirname $(find $W/tc/prebuilts* -path "*clang-r416183b/bin/clang" | head -1))
           export PATH=$CLANG_BIN:$PATH
-          cat > $W/cmp.py <<'PY'
-          import sys
-          def load(p):
-              d={}
-              for l in open(p):
-                  x=l.rstrip("\n").split("\t")
-                  if len(x)>1: d[x[1]]=x[0].lower()
-              return d
-          a,b=load(sys.argv[1]),load(sys.argv[2])
-          diff=[s for s in b if a.get(s)!=b[s]]
-          print("MATCH %d/%d wiphy_new_nm=%s" % (len(b)-len(diff), len(b), a.get("wiphy_new_nm")))
-          PY
-          build() {
-            k=$1
-            git clone -q --depth 1 -b $k https://android.googlesource.com/kernel/common $W/src_$k || { echo "$k: no such tag"; return; }
-            MK="make -s -C $W/src_$k O=$W/o_$k ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-"
-            $MK gki_defconfig
-            $W/src_$k/scripts/config --file $W/o_$k/.config -m CFG80211 -d LTO_CLANG_FULL -e LTO_NONE -d CFI_CLANG
-            $MK olddefconfig
-            $MK modules_prepare -j$(nproc)
-            cp -r $W/src_$k/net/wireless $W/wl_$k
-            $MK M=$W/wl_$k modules -j$(nproc) >/dev/null 2>&1 || true
-            echo "RESULT $k $(cd $W/src_$k && make -s kernelversion) $(python3 $W/cmp.py $W/wl_$k/Module.symvers $W/repo/vendor/cfg80211.symvers)"
-          }
-          for t in android12-5.10-2025-05_r7 android12-5.10-2023-01_r1 android12-5.10-2023-02_r1 android12-5.10-2023-03_r1 android12-5.10-2023-04_r1 android12-5.10-2023-05_r1 android12-5.10-2023-07_r1; do
-            build $t 2>&1 | grep -E "RESULT|no such tag" || true
-          done
-          echo "== cfg80211.h differences between each tag and r7:"
-          for d in $W/src_*; do
-            t=$(basename $d | sed 's/^src_//')
-            [ "$t" = "android12-5.10-2025-05_r7" ] && continue
-            echo "######## $t vs r7"
-            diff -u $d/include/net/cfg80211.h $W/src_android12-5.10-2025-05_r7/include/net/cfg80211.h | head -80
-          done
+          git clone -q --depth 1 -b android12-5.10-2025-05_r7 https://android.googlesource.com/kernel/common $W/k
+          MK="make -s -C $W/k O=$W/o ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-"
+          $MK gki_defconfig
+          $W/k/scripts/config --file $W/o/.config -m CFG80211
+          $MK olddefconfig
+          grep -E "CONFIG_(CFG80211|LTO_CLANG|CFI_CLANG|DEBUG_INFO)=" $W/o/.config
+          $MK modules_prepare -j$(nproc)
+          cp -r $W/k/net/wireless $W/wl
+          $MK M=$W/wl KBUILD_SYMTYPES=1 modules -j$(nproc) >/dev/null 2>&1 || true
+          ls -la $W/wl/cfg80211.ko
+          echo "== our wiphy_new_nm CRC: $(grep -P '\twiphy_new_nm\t' $W/wl/Module.symvers | cut -f1)"
+          echo "== ops offsets checked in wiphy_new_nm (ours):"
+          llvm-objdump -d --no-show-raw-insn --disassemble-symbols=wiphy_new_nm $W/wl/cfg80211.ko | grep -oE "\[x[0-9]+(, #0x[0-9a-f]+)?\]" | head -40 | tr '\n' ' '; echo
+          echo "== struct cfg80211_ops layout:"
+          llvm-dwarfdump --name=cfg80211_ops --show-children $W/wl/cfg80211.ko 2>/dev/null | grep -E "DW_AT_name|DW_AT_data_member_location|DW_AT_byte_size" | paste - - | sed -E 's/.*DW_AT_name\s+\("([^"]+)"\).*\((0x[0-9a-f]+)\).*/\2 \1/' | head -200
+          echo "== wiphy_new_nm symtypes line:"
+          grep -h "^wiphy_new_nm " $W/wl/*.symtypes | cut -c1-600
+          echo "== function hashes:"
+          python3 $W/repo/tools/fnhash.py llvm-objdump $W/wl/cfg80211.ko
