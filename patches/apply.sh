@@ -50,3 +50,21 @@ python3 "$(dirname "$0")/trace_remove.py" "$D"
 
 # debug: log each timer cancelled during removal
 python3 "$(dirname "$0")/timer_trace.py" "$D"
+
+# Unplug panic: del_timer_sync on the per-station RX reordering timers in
+# _rtw_free_sta_priv faults on the phone (the loop runs under a BH spinlock).
+# At removal nothing is received any more: only delete timers that are still
+# pending, without the _sync wait.
+python3 - "$D/core/rtw_sta_mgt.c" <<'PY'
+import sys
+p = sys.argv[1]
+s = open(p).read()
+old = "\t\t\t\t\t_cancel_timer_ex(&preorder_ctrl->reordering_ctrl_timer);\n"
+i = s.index("u32\t_rtw_free_sta_priv(struct\tsta_priv *pstapriv)")
+j = s.index(old, i)
+new = ("\t\t\t\t\tif (timer_pending(&preorder_ctrl->reordering_ctrl_timer.timer))\n"
+       "\t\t\t\t\t\tdel_timer(&preorder_ctrl->reordering_ctrl_timer.timer);\n")
+s = s[:j] + new + s[j + len(old):]
+open(p, "w").write(s)
+print("free_sta_priv: reorder timers -> del_timer if pending")
+PY
