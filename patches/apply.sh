@@ -17,11 +17,12 @@ sed -i 's/^\tyield();/\tcond_resched();/' "$D/os_dep/osdep_service.c"
 # the driver then uses its built-in tables
 sed -i 's/rlen = kernel_read(fp, buf + sum, len - sum, &fp->f_pos);/rlen = -EOPNOTSUPP; \/* kernel_read not exported on GKI *\//' "$D/os_dep/osdep_service.c"
 
-# proc_get_parent_data() is not exported: drop the /proc debug files
-sed -i 's|^#define CONFIG_PROC_DEBUG$|/* CONFIG_PROC_DEBUG disabled: proc_get_parent_data not exported on GKI */|' "$D/include/autoconf.h"
+# proc_get_parent_data() is not exported: keep the driver-level /proc files,
+# but do not create the per-interface ones (the only users of that function)
+python3 "$(dirname "$0")/proc.py" "$D/os_dep/linux/rtw_proc.c"
 
 echo "== patch check"
 grep -n "MODULE_IMPORT_NS" "$D/os_dep/linux/os_intfs.c"
 grep -n "cond_resched();\|EOPNOTSUPP; /\* kernel_read" "$D/os_dep/osdep_service.c"
-grep -n "CONFIG_PROC_DEBUG disabled" "$D/include/autoconf.h"
+grep -n "GKI:" "$D/os_dep/linux/rtw_proc.c"
 ! grep -n "kernel_read(\|^\tyield();" "$D/os_dep/osdep_service.c"
