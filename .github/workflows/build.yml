@@ -99,14 +99,16 @@ jobs:
           export PATH=$CLANG_BIN:$PATH
           git clone --depth 1 https://github.com/aircrack-ng/rtl8188eus $GKI/rtl8188eus
           cd $GKI/rtl8188eus && git log --oneline -1 && cd $GKI
+          # Android clang 12 does not know this warning flag
+          sed -i '/-Wno-cast-function-type/d' $GKI/rtl8188eus/Makefile
           EXTRA=""
           if ! grep -q "	cfg80211_connect_done	" $KOUT/Module.symvers; then
             if [ -s $GKI/wl/Module.symvers ]; then EXTRA=$GKI/wl/Module.symvers; else EXTRA=$GITHUB_WORKSPACE/repo/vendor/cfg80211.symvers; fi
           fi
           echo "KBUILD_EXTRA_SYMBOLS=$EXTRA"
-          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA CONFIG_RTL8188EU=m modules -j$(nproc)
+          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA CONFIG_RTL8188EU=m USER_EXTRA_CFLAGS="-Wno-unknown-warning-option" modules -k -j$(nproc) 2>&1 | tee $GITHUB_WORKSPACE/driver-build.log || true
           KO=$(find $GKI/rtl8188eus -maxdepth 1 -name '*.ko' | head -1)
-          [ -n "$KO" ] || { echo "no .ko produced"; exit 1; }
+          [ -n "$KO" ] || { echo "no .ko produced. errors:"; grep -E "error:" $GITHUB_WORKSPACE/driver-build.log | sort -u | head -60; exit 1; }
           echo "KO=$KO" >> $GITHUB_ENV
           $CLANG_BIN/llvm-strip --strip-debug $KO
           ls -la $KO
