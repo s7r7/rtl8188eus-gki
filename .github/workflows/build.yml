@@ -9,6 +9,9 @@ env:
   KERNEL_TAG: android12-5.10-2025-05_r7
   MANIFEST_BRANCH: common-android12-5.10-2025-05
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-22.04
@@ -146,11 +149,29 @@ jobs:
           EOF
           cat $R
 
-      - name: Upload driver
+      - name: Package KernelSU module
+        run: |
+          cp -r repo/ksu-module ksu
+          cp $KO ksu/
+          cp report.txt ksu/
+          touch ksu/no_autoload
+          cd ksu && zip -r9 $GITHUB_WORKSPACE/rtl8188eus-ksu.zip . && cd ..
+          unzip -l rtl8188eus-ksu.zip
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: rtl8188eus-ko
+          name: rtl8188eus-ksu
           path: |
-            gki/rtl8188eus/*.ko
+            rtl8188eus-ksu.zip
             report.txt
-            gki/wl/*.ko
+            gki/rtl8188eus/*.ko
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=build-${{ github.run_number }}
+          gh release create $TAG rtl8188eus-ksu.zip report.txt -R ${{ github.repository }} \
+            --title "rtl8188eus KernelSU module (build ${{ github.run_number }})" \
+            --notes "$(grep '^RESULT' report.txt)"
