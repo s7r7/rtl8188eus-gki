@@ -4,7 +4,8 @@ MODDIR=${0%/*}
 KO=$(ls "$MODDIR"/*.ko 2>/dev/null | head -1)
 # Do not use the wlan%d / p2p%d names: Android's Qualcomm Wi-Fi HAL owns wlan0/wlan1/p2p0
 # and would try to drive our interface (system_server restarts, freezes).
-PARAMS="ifname=rtl%d if2name=rtlp%d"
+# rtw_fw_iol=0: the IOL efuse-patch path hangs at interface up on this phone
+PARAMS="ifname=rtl%d if2name=rtlp%d rtw_fw_iol=0"
 NAME=$(basename "$KO" .ko)
 
 is_loaded() { grep -q "^$NAME " /proc/modules; }
