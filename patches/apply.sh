@@ -26,3 +26,6 @@ grep -n "MODULE_IMPORT_NS" "$D/os_dep/linux/os_intfs.c"
 grep -n "cond_resched();\|EOPNOTSUPP; /\* kernel_read" "$D/os_dep/osdep_service.c"
 grep -n "GKI:" "$D/os_dep/linux/rtw_proc.c"
 ! grep -n "kernel_read(\|^\tyield();" "$D/os_dep/osdep_service.c"
+
+# debug: trace interface bring-up step by step
+python3 "$(dirname "$0")/trace.py" "$D"
