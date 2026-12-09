@@ -29,3 +29,6 @@ grep -n "GKI:" "$D/os_dep/linux/rtw_proc.c"
 
 # debug: trace interface bring-up step by step
 python3 "$(dirname "$0")/trace.py" "$D"
+
+# CFI: correctly typed tasklet callbacks (the casts make the phone kernel panic)
+python3 "$(dirname "$0")/cfi.py" "$D"
