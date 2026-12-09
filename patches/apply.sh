@@ -51,20 +51,20 @@ python3 "$(dirname "$0")/trace_remove.py" "$D"
 # debug: log each timer cancelled during removal
 python3 "$(dirname "$0")/timer_trace.py" "$D"
 
-# Unplug panic: del_timer_sync on the per-station RX reordering timers in
-# _rtw_free_sta_priv faults on the phone (the loop runs under a BH spinlock).
-# At removal nothing is received any more: only delete timers that are still
-# pending, without the _sync wait.
+# Unplug panic: walking the station hash list in _rtw_free_sta_priv to cancel
+# the per-station RX reordering timers faults on the phone (the list leads into
+# unmapped memory: first del_timer_sync faulted, then plain reads at
+# _rtw_free_sta_priv+0x78). At removal no frame is received any more and the
+# timers are not pending (trace showed pprev=0), so skip that walk.
 python3 - "$D/core/rtw_sta_mgt.c" <<'PY'
 import sys
 p = sys.argv[1]
 s = open(p).read()
-old = "\t\t\t\t\t_cancel_timer_ex(&preorder_ctrl->reordering_ctrl_timer);\n"
 i = s.index("u32\t_rtw_free_sta_priv(struct\tsta_priv *pstapriv)")
-j = s.index(old, i)
-new = ("\t\t\t\t\tif (timer_pending(&preorder_ctrl->reordering_ctrl_timer.timer))\n"
-       "\t\t\t\t\t\tdel_timer(&preorder_ctrl->reordering_ctrl_timer.timer);\n")
-s = s[:j] + new + s[j + len(old):]
+a = s.index("\t\t/*\tdelete all reordering_ctrl_timer\t\t*/", i)
+b = s.index("_exit_critical_bh(&pstapriv->sta_hash_lock, &irqL);", a)
+b = s.index("\n", b) + 1
+s = s[:a] + "\t\t/* GKI: station walk skipped at removal (faulted on the phone) */\n" + s[b:]
 open(p, "w").write(s)
-print("free_sta_priv: reorder timers -> del_timer if pending")
+print("free_sta_priv: reorder-timer station walk removed")
 PY

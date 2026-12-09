@@ -42,4 +42,7 @@ n += mark(D + "/os_dep/linux/os_intfs.c", "u8 rtw_free_drv_sw(_adapter *padapter
            "rtw_free_mlme_priv(&padapter->mlmepriv);", "_rtw_free_xmit_priv(&padapter->xmitpriv);",
            "_rtw_free_sta_priv(&padapter->stapriv);", "_rtw_free_recv_priv(&padapter->recvpriv);",
            "rtw_free_pwrctrl_priv(padapter);", "rtw_hal_free_data(padapter);", "return _SUCCESS;"])
+n += mark(D + "/core/rtw_sta_mgt.c", "u32\t_rtw_free_sta_priv(struct\tsta_priv *pstapriv)\n{",
+          ["rtw_mfree_sta_priv_lock(pstapriv);", "if (pstapriv->pallocated_stainfo_buf)", "return _SUCCESS;"])
+n += mark(D + "/os_dep/linux/os_intfs.c", "u8 rtw_free_drv_sw(_adapter *padapter)\n{", ["if (is_primary_adapter(padapter))"])
 print("trace_remove.py: %d markers" % n)
