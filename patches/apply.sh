@@ -32,3 +32,6 @@ python3 "$(dirname "$0")/trace.py" "$D"
 
 # CFI: correctly typed tasklet callbacks (the casts make the phone kernel panic)
 python3 "$(dirname "$0")/cfi.py" "$D"
+
+# CFI: report mismatching indirect calls (and keep running) instead of panicking
+python3 "$(dirname "$0")/cfi_report.py" "$D"
