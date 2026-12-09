@@ -47,3 +47,6 @@ grep -n "netdev_tx_t rtw_xmit_entry\|netdev_tx_t rtw_cfg80211_monitor_if_xmit_en
 
 # debug: markers along the disconnect path
 python3 "$(dirname "$0")/trace_remove.py" "$D"
+
+# debug: log each timer cancelled during removal
+python3 "$(dirname "$0")/timer_trace.py" "$D"

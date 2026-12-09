@@ -37,4 +37,9 @@ n += mark(D + "/os_dep/linux/ioctl_cfg80211.c", "void rtw_wdev_unregister(struct
           ["rtw_cfg80211_indicate_scan_done(adapter, _TRUE);", "if (pwdev_priv->pmon_ndev) {"])
 n += mark(D + "/os_dep/linux/ioctl_cfg80211.c", "void rtw_wiphy_unregister(struct wiphy *wiphy)\n{",
           ["rtw_cfgvendor_detach(wiphy);", "return wiphy_unregister(wiphy);"])
+n += mark(D + "/os_dep/linux/os_intfs.c", "u8 rtw_free_drv_sw(_adapter *padapter)\n{",
+          ["free_mlme_ext_priv(&padapter->mlmeextpriv);", "rtw_free_cmd_priv(&padapter->cmdpriv);",
+           "rtw_free_mlme_priv(&padapter->mlmepriv);", "_rtw_free_xmit_priv(&padapter->xmitpriv);",
+           "_rtw_free_sta_priv(&padapter->stapriv);", "_rtw_free_recv_priv(&padapter->recvpriv);",
+           "rtw_free_pwrctrl_priv(padapter);", "rtw_hal_free_data(padapter);", "return _SUCCESS;"])
 print("trace_remove.py: %d markers" % n)
