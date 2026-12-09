@@ -89,8 +89,10 @@ jobs:
           MK2="make -C common O=$GKI/out2 ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-"
           mkdir -p out2 && cp $KOUT/.config out2/.config
           common/scripts/config --file out2/.config -m CFG80211
+          # the phone's vendor cfg80211 is built with NL80211_TESTMODE (2 extra ops in cfg80211_ops)
+          common/scripts/config --file out2/.config -e NL80211_TESTMODE
           $MK2 olddefconfig
-          grep -E "CONFIG_CFG80211=" out2/.config
+          grep -E "CONFIG_CFG80211=|CONFIG_NL80211_TESTMODE=" out2/.config
           $MK2 modules_prepare -j$(nproc)
           cp -r common/net/wireless $GKI/wl
           $MK2 M=$GKI/wl modules -j$(nproc) || true
@@ -110,7 +112,7 @@ jobs:
             if [ -s $GKI/wl/Module.symvers ]; then EXTRA=$GKI/wl/Module.symvers; else EXTRA=$GITHUB_WORKSPACE/repo/vendor/cfg80211.symvers; fi
           fi
           echo "KBUILD_EXTRA_SYMBOLS=$EXTRA"
-          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA CONFIG_RTL8188EU=m USER_EXTRA_CFLAGS="-Wno-unknown-warning-option -Wno-error" modules -k -j$(nproc) 2>&1 | tee $GITHUB_WORKSPACE/driver-build.log || true
+          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA CONFIG_RTL8188EU=m USER_EXTRA_CFLAGS="-Wno-unknown-warning-option -Wno-error -DCONFIG_NL80211_TESTMODE" modules -k -j$(nproc) 2>&1 | tee $GITHUB_WORKSPACE/driver-build.log || true
           KO=$(find $GKI/rtl8188eus -maxdepth 1 -name '*.ko' | head -1)
           [ -n "$KO" ] || { echo "no .ko produced. errors:"; grep -E "error:" $GITHUB_WORKSPACE/driver-build.log | sort -u | head -60; exit 1; }
           echo "KO=$KO" >> $GITHUB_ENV
