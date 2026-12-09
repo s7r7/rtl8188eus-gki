@@ -45,11 +45,11 @@ sed -i 's/^static int mgnt_xmit_entry(/static netdev_tx_t mgnt_xmit_entry(/' "$D
 echo "== xmit entry types"
 grep -n "netdev_tx_t rtw_xmit_entry\|netdev_tx_t rtw_cfg80211_monitor_if_xmit_entry\|netdev_tx_t mgnt_xmit_entry" "$D/include/xmit_osdep.h" "$D/os_dep/linux/xmit_linux.c" "$D/os_dep/linux/ioctl_cfg80211.c" "$D/os_dep/linux/mlme_linux.c"
 
-# debug: markers along the disconnect path
-python3 "$(dirname "$0")/trace_remove.py" "$D"
+# debug only (slow): markers along the disconnect path
+[ "${RTW_TRACE:-0}" = 1 ] && python3 "$(dirname "$0")/trace_remove.py" "$D"
 
-# debug: log each timer cancelled during removal
-python3 "$(dirname "$0")/timer_trace.py" "$D"
+# debug only: log each timer cancelled during removal
+[ "${RTW_TRACE:-0}" = 1 ] && python3 "$(dirname "$0")/timer_trace.py" "$D"
 
 # Unplug panic: walking the station hash list in _rtw_free_sta_priv to cancel
 # the per-station RX reordering timers faults on the phone (the list leads into

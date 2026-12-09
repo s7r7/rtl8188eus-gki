@@ -13,13 +13,9 @@ case "$KREL" in
 esac
 
 if [ -d /data/adb/modules/usbwifi_gki ]; then
-  ui_print "! Old module 'usbwifi_gki' is installed."
-  ui_print "! Disable or remove it, it tries to replace cfg80211."
+  ui_print "! Old module 'usbwifi_gki' is installed: remove it (it replaces cfg80211)."
 fi
-
-if [ -f "$MODPATH/report.txt" ]; then
-  ui_print "- Build check: $(grep '^RESULT' "$MODPATH/report.txt")"
-fi
-ui_print "- First load is manual: press the action button after reboot."
-ui_print "- After one successful load, it loads at every boot."
+[ -f "$MODPATH/report.txt" ] && ui_print "- Build check: $(grep '^RESULT' "$MODPATH/report.txt")"
+ui_print "- Driver loads when root is enabled; plug in the adapter -> rtl0 comes up."
+ui_print "- Action button: toggle rtl0 monitor/managed (needs iw from Termux)."
 ui_print "- Bootloop? Hold Volume Down at boot (safe mode) to disable modules."
