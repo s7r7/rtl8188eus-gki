@@ -10,7 +10,7 @@ p = D + "/hal/rtl8188e/usb/usb_halinit.c"
 s = open(p).read()
 a = "#endif /* DBG_HAL_INIT_PROFILING */\n"
 assert a in s
-s = s.replace(a, a + '#undef HAL_INIT_PROFILE_TAG\n#define HAL_INIT_PROFILE_TAG(stage) printk(KERN_ERR "rtw-trace: hal stage %d\\n", (int)(stage))\n', 1)
+s = s.replace(a, a + '#undef HAL_INIT_PROFILE_TAG\n#define HAL_INIT_PROFILE_TAG(stage) printk(KERN_ERR "rtw-trace: hal %s\\n", #stage)\n', 1)
 open(p, "w").write(s)
 
 # 2) the steps of _netdev_open
