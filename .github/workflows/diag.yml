@@ -1,4 +1,4 @@
-name: Diagnose cfg80211 CRC difference (5.10.160 vs 5.10.236)
+name: Find the kernel tag matching the phone's cfg80211
 
 on:
   push:
@@ -10,7 +10,7 @@ on:
 jobs:
   diag:
     runs-on: ubuntu-22.04
-    timeout-minutes: 120
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
         with:
@@ -31,37 +31,13 @@ jobs:
           mkdir tc && cd tc
           repo init --depth=1 -u https://android.googlesource.com/kernel/manifest -b common-android12-5.10-2025-05
           repo sync -c --no-tags --no-clone-bundle -j8 platform/prebuilts/clang/host/linux-x86 2>&1 | tail -3 || true
-          ls prebuilts*/clang/host/linux-x86/ | head
 
-      - name: Fetch both kernel trees
-        run: |
-          git clone -q --depth 1 -b android12-5.10.160_r00 https://android.googlesource.com/kernel/common k160
-          git clone -q --depth 1 -b android12-5.10-2025-05_r7 https://android.googlesource.com/kernel/common k236
-          for k in k160 k236; do (cd $k && make kernelversion); done
-          mkdir -p $GITHUB_WORKSPACE/out
-          for f in include/net/cfg80211.h include/uapi/linux/nl80211.h include/linux/ieee80211.h include/net/regulatory.h include/linux/netdevice.h include/linux/skbuff.h include/net/genetlink.h include/linux/rfkill.h; do
-            echo "== $f"; diff -u k160/$f k236/$f > $GITHUB_WORKSPACE/out/$(echo $f | tr / _).diff && echo same || echo "DIFFERENT ($(wc -l < $GITHUB_WORKSPACE/out/$(echo $f | tr / _).diff) lines)"
-          done
-
-      - name: Build cfg80211 with symtypes in both trees
+      - name: Try tags
         run: |
           W=$GITHUB_WORKSPACE
-          CLANG=$(grep -o 'clang-r[0-9a-z]*' k236/build.config.common | head -1)
-          CLANG_BIN=$(dirname $(find $W/tc/prebuilts* -path "*$CLANG/bin/clang" | head -1))
+          CLANG_BIN=$(dirname $(find $W/tc/prebuilts* -path "*clang-r416183b/bin/clang" | head -1))
           export PATH=$CLANG_BIN:$PATH
-          for k in k160 k236; do
-            MK="make -C $W/$k O=$W/o_$k ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-"
-            $MK gki_defconfig >/dev/null
-            $W/$k/scripts/config --file $W/o_$k/.config -m CFG80211 -d LTO_CLANG_FULL -e LTO_NONE -d CFI_CLANG
-            $MK olddefconfig >/dev/null
-            $MK modules_prepare -j$(nproc) >/dev/null
-            cp -r $W/$k/net/wireless $W/wl_$k
-            $MK M=$W/wl_$k KBUILD_SYMTYPES=1 modules -j$(nproc) >/dev/null 2>&1 || true
-            echo "== $k wiphy_new_nm:"; grep -P "\twiphy_new_nm\t" $W/wl_$k/Module.symvers || echo "no symvers"
-          done
-          echo "== phone (vendor):"; grep -P "\twiphy_new_nm\t" $W/repo/vendor/cfg80211.symvers
-          echo "== all CRC differences 160 vs phone:"
-          python3 - $W/wl_k160/Module.symvers $W/repo/vendor/cfg80211.symvers <<'PY'
+          cat > $W/cmp.py <<'PY'
           import sys
           def load(p):
               d={}
@@ -71,15 +47,27 @@ jobs:
               return d
           a,b=load(sys.argv[1]),load(sys.argv[2])
           diff=[s for s in b if a.get(s)!=b[s]]
-          print("mismatching symbols vs phone:",len(diff),"of",len(b)); [print("  ",s,a.get(s),b[s]) for s in diff]
+          print("MATCH %d/%d wiphy_new_nm=%s" % (len(b)-len(diff), len(b), a.get("wiphy_new_nm")))
           PY
-          # diff the type definitions that feed wiphy_new_nm
-          for k in k160 k236; do cat $W/wl_$k/*.symtypes > $W/out/symtypes_$k.txt 2>/dev/null; done
-          diff <(sort -u $W/out/symtypes_k160.txt) <(sort -u $W/out/symtypes_k236.txt) > $W/out/symtypes.diff || true
-          echo "== symtypes differences (first 60 lines):"
-          head -60 $W/out/symtypes.diff | cut -c1-400
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: diag
-          path: out/
+          build() {
+            k=$1
+            git clone -q --depth 1 -b $k https://android.googlesource.com/kernel/common $W/src_$k || { echo "$k: no such tag"; return; }
+            MK="make -s -C $W/src_$k O=$W/o_$k ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-"
+            $MK gki_defconfig
+            $W/src_$k/scripts/config --file $W/o_$k/.config -m CFG80211 -d LTO_CLANG_FULL -e LTO_NONE -d CFI_CLANG
+            $MK olddefconfig
+            $MK modules_prepare -j$(nproc)
+            cp -r $W/src_$k/net/wireless $W/wl_$k
+            $MK M=$W/wl_$k modules -j$(nproc) >/dev/null 2>&1 || true
+            echo "RESULT $k $(cd $W/src_$k && make -s kernelversion) $(python3 $W/cmp.py $W/wl_$k/Module.symvers $W/repo/vendor/cfg80211.symvers)"
+          }
+          for t in android12-5.10-2025-05_r7 android12-5.10-2023-01_r1 android12-5.10-2023-02_r1 android12-5.10-2023-03_r1 android12-5.10-2023-04_r1 android12-5.10-2023-05_r1 android12-5.10-2023-07_r1; do
+            build $t 2>&1 | grep -E "RESULT|no such tag" || true
+          done
+          echo "== cfg80211.h differences between each tag and r7:"
+          for d in $W/src_*; do
+            t=$(basename $d | sed 's/^src_//')
+            [ "$t" = "android12-5.10-2025-05_r7" ] && continue
+            echo "######## $t vs r7"
+            diff -u $d/include/net/cfg80211.h $W/src_android12-5.10-2025-05_r7/include/net/cfg80211.h | head -80
+          done
