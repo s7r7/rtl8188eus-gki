@@ -56,7 +56,7 @@ jobs:
           echo "KOUT=$GKI/out" >> $GITHUB_ENV
           export PATH=$CLANG_BIN:$PATH
           clang --version | head -1
-          MK="make -C common O=$GKI/out ARCH=arm64 LLVM=1 LLVM_IAS=1"
+          MK="make -C common O=$GKI/out ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-"
           $MK gki_defconfig
           echo "== original cfg80211 / LTO / CFI config =="
           grep -E "CONFIG_CFG80211=|CONFIG_CFG80211 |CONFIG_LTO_CLANG|CONFIG_CFI_CLANG=|CONFIG_MODVERSIONS" out/.config || true
@@ -70,7 +70,7 @@ jobs:
         run: |
           cd gki
           export PATH=$CLANG_BIN:$PATH
-          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 -j$(nproc) Image modules
+          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc) Image modules
           ls -la $KOUT/Module.symvers
 
       - name: Build cfg80211 from this source (only to compare CRCs with the phone)
@@ -78,7 +78,7 @@ jobs:
           cd gki
           GKI=$PWD
           export PATH=$CLANG_BIN:$PATH
-          MK2="make -C common O=$GKI/out2 ARCH=arm64 LLVM=1 LLVM_IAS=1"
+          MK2="make -C common O=$GKI/out2 ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu-"
           mkdir -p out2 && cp $KOUT/.config out2/.config
           common/scripts/config --file out2/.config -m CFG80211
           $MK2 olddefconfig
@@ -101,7 +101,7 @@ jobs:
             if [ -s $GKI/wl/Module.symvers ]; then EXTRA=$GKI/wl/Module.symvers; else EXTRA=$GITHUB_WORKSPACE/repo/vendor/cfg80211.symvers; fi
           fi
           echo "KBUILD_EXTRA_SYMBOLS=$EXTRA"
-          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA modules -j$(nproc)
+          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA modules -j$(nproc)
           KO=$(find $GKI/rtl8188eus -maxdepth 1 -name '*.ko' | head -1)
           echo "KO=$KO" >> $GITHUB_ENV
           $CLANG_BIN/llvm-strip --strip-debug $KO
