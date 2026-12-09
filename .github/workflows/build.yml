@@ -104,8 +104,9 @@ jobs:
             if [ -s $GKI/wl/Module.symvers ]; then EXTRA=$GKI/wl/Module.symvers; else EXTRA=$GITHUB_WORKSPACE/repo/vendor/cfg80211.symvers; fi
           fi
           echo "KBUILD_EXTRA_SYMBOLS=$EXTRA"
-          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA modules -j$(nproc)
+          make -C common O=$KOUT ARCH=arm64 LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- M=$GKI/rtl8188eus KBUILD_EXTRA_SYMBOLS=$EXTRA CONFIG_RTL8188EU=m modules -j$(nproc)
           KO=$(find $GKI/rtl8188eus -maxdepth 1 -name '*.ko' | head -1)
+          [ -n "$KO" ] || { echo "no .ko produced"; exit 1; }
           echo "KO=$KO" >> $GITHUB_ENV
           $CLANG_BIN/llvm-strip --strip-debug $KO
           ls -la $KO
