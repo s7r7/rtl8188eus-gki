@@ -56,6 +56,11 @@ grep -n "netdev_tx_t rtw_xmit_entry\|netdev_tx_t rtw_cfg80211_monitor_if_xmit_en
 # or del_timer_sync races the re-arm and the freed timer is cancelled later.
 python3 "$(dirname "$0")/timer_rearm.py" "$D"
 
+# Same use-after-free, the WPS/PixieDust path: the per-station RX reorder timer
+# re-arms itself while a station is being freed. Gate its re-arm on ->enable and
+# clear enable (under the queue lock) before cancelling in rtw_free_stainfo.
+python3 "$(dirname "$0")/reorder_timer.py" "$D"
+
 # Unplug panic: walking the station hash list in _rtw_free_sta_priv to cancel
 # the per-station RX reordering timers faults on the phone (the list leads into
 # unmapped memory: first del_timer_sync faulted, then plain reads at
