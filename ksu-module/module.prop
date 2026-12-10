@@ -1,6 +1,6 @@
 id=rtl8188eus_gki
 name=USB Wi-Fi RTL8188EUS (rtl0)
-version=v2.0
-versionCode=20
+version=v2.1
+versionCode=21
 author=s7r7
-description=rtl8188eus for GKI android12-5.10 with the phone's own vendor cfg80211 (CFI-safe). Loads when root is enabled, brings rtl0 up on plug-in. Action button: toggle monitor/managed. Log: /data/local/tmp/rtl8188eus.log
+description=rtl8188eus for GKI android12-5.10 with the phone's own vendor cfg80211 (CFI-safe). v2.1: fixes the try_to_del_timer_sync use-after-free panic on unplug / heavy mode-switching. Loads when root is enabled, brings rtl0 up on plug-in. Action button: toggle monitor/managed. Log: /data/local/tmp/rtl8188eus.log

@@ -51,6 +51,11 @@ grep -n "netdev_tx_t rtw_xmit_entry\|netdev_tx_t rtw_cfg80211_monitor_if_xmit_en
 # debug only: log each timer cancelled during removal
 [ "${RTW_TRACE:-0}" = 1 ] && python3 "$(dirname "$0")/timer_trace.py" "$D"
 
+# Use-after-free panic (try_to_del_timer_sync on freed memory): self-rearming
+# timers must not re-arm once the driver is stopped / the adapter is removed,
+# or del_timer_sync races the re-arm and the freed timer is cancelled later.
+python3 "$(dirname "$0")/timer_rearm.py" "$D"
+
 # Unplug panic: walking the station hash list in _rtw_free_sta_priv to cancel
 # the per-station RX reordering timers faults on the phone (the list leads into
 # unmapped memory: first del_timer_sync faulted, then plain reads at
